@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POCO OS — Enterprise Fleet Command</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(16, 185, 129, 0.6); }
+    .glass-light { background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(14px); }
+    .glass-dark { background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(14px); }
+  </style>
+</head>
+<body class="bg-[#f4faf7] text-slate-800 dark:bg-[#070b14] dark:text-slate-100 transition-colors duration-300 min-h-screen antialiased selection:bg-emerald-500 selection:text-white">
+
+  <!-- TOAST NOTIFICATION STACK -->
+  <div id="toastStack" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-30 glass-light dark:glass-dark border-b border-emerald-200/80 dark:border-slate-800/90 px-4 lg:px-8 py-3">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white font-extrabold text-lg shadow-lg shadow-emerald-500/25">
+          ⚡
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-lg font-extrabold tracking-tight">POCO<span class="text-emerald-600 dark:text-emerald-400">OS</span></h1>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100/90 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400 border border-emerald-300/60 dark:border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+              <span id="syncTimerText">12s</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Autonomous Hybrid CPU/GPU Orchestrator & Fail-Safe Mesh</p>
+        </div>
+      </div>
+
+      <!-- QUICK ACTION PILLS -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openCmdPalette()" class="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-xl border border-emerald-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:border-emerald-400 transition">
+          <span>⌘ Quick Command</span>
+          <kbd class="px-1.5 py-0.5 text-[10px] font-mono bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-slate-300 rounded">Ctrl+K</kbd>
+        </button>
+
+        <select id="pollIntervalSel" onchange="changePollRate()" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+          <option value="5000">⚡ 5s Turbo</option>
+          <option value="12000" selected>⏱ 12s Live</option>
+          <option value="30000">🌿 30s Eco</option>
+          <option value="0">⏸ Paused</option>
+        </select>
+
+        <button onclick="toggleSound()" id="soundBtn" title="Toggle Audio Alerts" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 transition">
+          🔔 Alerts On
+        </button>
+
+        <div class="relative group">
+          <button class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 transition">
+            📦 Data ▾
+          </button>
+          <div class="hidden group-hover:block absolute right-0 mt-1 w-48 bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 rounded-xl shadow-xl p-1.5 z-40">
+            <button onclick="exportCsv()" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-emerald-50 dark:hover:bg-slate-800">📊 Export CSV Inventory</button>
+            <button onclick="exportBackup()" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-emerald-50 dark:hover:bg-slate-800">⬇ Export JSON Backup</button>
+            <label class="block w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer">
+              ⬆ Restore JSON Backup
+              <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <button onclick="refreshAll()" class="px-3.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 transition">
+          ↻ Sync
+        </button>
+
+        <button onclick="toggleTheme()" id="themeBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border border-emerald-300 dark:border-slate-700 bg-emerald-50 dark:bg-slate-800 text-emerald-800 dark:text-slate-200 transition">
+          ☀️ Snow & Green
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-4 lg:px-8 py-6 space-y-6">
+
+    <!-- PINNED FLEET BROADCAST BANNER -->
+    <div id="pinnedBanner" class="hidden bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-300">
+        <span class="text-base">📌</span>
+        <span id="pinnedBannerText"></span>
+      </div>
+      <button onclick="clearBanner()" class="text-xs text-emerald-700 dark:text-emerald-400 hover:underline">Dismiss</button>
+    </div>
+
+    <!-- EXECUTIVE KPI ROW (6 CARDS) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+      <div class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Active Nodes</span>
+          <span class="text-emerald-500">●</span>
+        </div>
+        <div id="kpiOnline" class="mt-1.5 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">0 / 0</div>
+        <div id="kpiOfflineSub" class="mt-1 text-[11px] text-slate-500">0 Offline · 0 GPU Rigs</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Fleet Hashrate</span>
+          <span class="text-emerald-500">⚡</span>
+        </div>
+        <div id="kpiHashrate" class="mt-1.5 text-2xl font-extrabold">0 H/s</div>
+        <div id="kpiEfficiency" class="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">0 H/s per thread</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Est. Monthly Yield</span>
+          <span class="text-emerald-500">📈</span>
+        </div>
+        <div id="kpiEstMonthly" class="mt-1.5 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">$0.00</div>
+        <div id="kpiEstDaily" class="mt-1 text-[11px] text-slate-500">~$0.00/day · 0.000 XMR/mo</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Pool Unpaid XMR</span>
+          <span class="text-emerald-500">💎</span>
+        </div>
+        <div id="kpiPoolXmr" class="mt-1.5 text-2xl font-extrabold">0.0000</div>
+        <div class="mt-1.5 w-full bg-emerald-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+          <div id="payoutBar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div id="kpiPayoutPct" class="mt-1 text-[10px] text-slate-500">0% to 0.003 XMR payout</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Thermal Guard</span>
+          <span class="text-emerald-500">🌡</span>
+        </div>
+        <div id="kpiHealth" class="mt-1.5 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">Optimal</div>
+        <div id="kpiHotSub" class="mt-1 text-[11px] text-slate-500">0 Thermal Alerts</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span>Mesh Latency</span>
+          <span class="text-emerald-500">🌐</span>
+        </div>
+        <div id="kpiPing" class="mt-1.5 text-2xl font-extrabold">-- ms</div>
+        <div id="kpiSharesSub" class="mt-1 text-[11px] text-slate-500">0 Valid Shares</div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS TRIO -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-5 bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold">Live Fleet Hashrate Curve</h3>
+            <p class="text-[11px] text-slate-500">Real-time session throughput (H/s)</p>
+          </div>
+          <span class="text-xs font-mono px-2 py-0.5 rounded bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400">LIVE</span>
+        </div>
+        <div class="h-44"><canvas id="trendChart"></canvas></div>
+      </div>
+
+      <div class="lg:col-span-4 bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold">Node Output Comparison</h3>
+            <p class="text-[11px] text-slate-500">Individual rig H/s breakdown</p>
+          </div>
+        </div>
+        <div class="h-44"><canvas id="barChart"></canvas></div>
+      </div>
+
+      <div class="lg:col-span-3 bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <h3 class="text-sm font-bold mb-1">Top Efficiency Leaderboard</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Best H/s per active thread</p>
+          <div id="leaderboardList" class="space-y-2 text-xs"></div>
+        </div>
+        <div class="pt-3 mt-3 border-t border-emerald-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+          <span id="ramSplitText">8GB+ Rigs: 0 · GPU Rigs: 0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- GLOBAL ORCHESTRATOR & FAIL-SAFE PANEL -->
+    <section class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-emerald-100 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-bold">⚙</div>
+          <div>
+            <h2 class="text-sm font-extrabold">Global Fleet, Compute Engine & Fail-Safe Policy</h2>
+            <p class="text-xs text-slate-500">Switch globally between CPU, GPU, or CPU+GPU mining, or override individual PCs below</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setQuickGlobal('AUTO')" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 hover:opacity-90 transition">▶ AUTO All</button>
+          <button onclick="setQuickGlobal('FORCE_100')" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 hover:opacity-90 transition">🔥 100% All</button>
+          <button onclick="setQuickGlobal('STOP')" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300 hover:opacity-90 transition">⏹ Stop All</button>
+          <button onclick="toggleConfigDrawer()" id="cfgToggleBtn" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700">Hide Settings ▴</button>
+        </div>
+      </div>
+
+      <div id="configDrawer" class="pt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Global Power Profile</label>
+          <select id="gMode" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+            <option value="AUTO">AUTO (Adaptive + Thermal Guard)</option>
+            <option value="FORCE_100">100% FORCE (Max Threads Override)</option>
+            <option value="STOP">STOP ALL (Standby)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">Global Compute Hardware</label>
+          <select id="gCompute" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/50 dark:bg-slate-800">
+            <option value="CPU">🖥 CPU Mining Only (Default)</option>
+            <option value="GPU">🎮 GPU Mining Only (NVIDIA/AMD)</option>
+            <option value="BOTH">⚡ CPU + GPU Both Together</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Mining Pool Endpoint</label>
+          <input id="gPool" type="text" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Thermal Throttle Threshold (°C)</label>
+          <input id="gTemp" type="number" min="65" max="98" value="85" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Monero (XMR) Payout Address</label>
+          <input id="gWallet" type="text" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Zero-Hash Watchdog (Mins)</label>
+          <input id="gWatchdog" type="number" min="1" max="30" value="3" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">School / Lab Quiet Hours</label>
+          <div class="flex items-center gap-1.5">
+            <input id="gQuietEnabled" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded" />
+            <input id="gQuietStart" type="time" value="09:00" class="px-2 py-1.5 text-xs rounded-lg border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <span class="text-xs text-slate-400">→</span>
+            <input id="gQuietEnd" type="time" value="16:00" class="px-2 py-1.5 text-xs rounded-lg border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          </div>
+        </div>
+
+        <div class="md:col-span-3">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Pinned Dashboard Note</label>
+          <input id="gBanner" type="text" placeholder="Optional status banner across your dashboard..." class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+        </div>
+
+        <div class="flex items-end">
+          <button onclick="saveGlobal()" class="w-full py-2 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition">
+            💾 Push Policy to Fleet
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FILTER TOOLBAR + VIEW SWITCHER -->
+    <section class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="searchBox" oninput="renderRigs()" type="text" placeholder="🔍 Search PC-01, Dell model, GPU, IP..." class="px-3 py-1.5 text-xs rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 w-56 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+
+        <select id="statusFilter" onchange="renderRigs()" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+          <option value="ALL">All Hardware</option>
+          <option value="ONLINE">🟢 Online Only</option>
+          <option value="GPU_READY">🎮 GPU-Capable PCs Only</option>
+          <option value="OFFLINE">⚫ Offline Only</option>
+          <option value="THERMAL">🔥 Thermal Warning</option>
+          <option value="NEGOTIATED">💻 In-Use (Negotiated)</option>
+          <option value="MAINT">🔧 Maintenance Locked</option>
+        </select>
+
+        <select id="groupFilter" onchange="renderRigs()" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+          <option value="ALL">All Groups / Labs</option>
+        </select>
+      </div>
+
+      <!-- BULK MULTI-SELECT TOOLBAR -->
+      <div id="bulkBar" class="hidden flex flex-wrap items-center gap-1.5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/30 px-3 py-1.5 rounded-xl">
+        <span id="bulkCount" class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 mr-1">0 selected</span>
+        <button onclick="bulkAction({power_mode:'AUTO'})" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-emerald-600 text-white">AUTO</button>
+        <button onclick="bulkAction({power_mode:'FORCE_100'})" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-amber-600 text-white">100%</button>
+        <button onclick="bulkAction({compute_target:'CPU'})" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-teal-600 text-white">CPU</button>
+        <button onclick="bulkAction({compute_target:'GPU'})" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-indigo-600 text-white">GPU</button>
+        <button onclick="bulkAction({compute_target:'BOTH'})" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-purple-600 text-white">CPU+GPU</button>
+        <button onclick="bulkAction({power_mode:'STOP'})" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-rose-600 text-white">Stop</button>
+      </div>
+
+      <!-- 3-WAY VIEW SWITCHER -->
+      <div class="flex items-center gap-1 bg-emerald-50/80 dark:bg-slate-800 p-1 rounded-xl border border-emerald-200/60 dark:border-slate-700">
+        <button onclick="setViewMode('tiles')" id="btnTiles" class="px-3 py-1 text-xs font-bold rounded-lg transition">⊞ Tiles</button>
+        <button onclick="setViewMode('matrix')" id="btnMatrix" class="px-3 py-1 text-xs font-bold rounded-lg transition">▦ NOC Matrix</button>
+        <button onclick="setViewMode('table')" id="btnTable" class="px-3 py-1 text-xs font-bold rounded-lg transition">☰ Table</button>
+      </div>
+    </section>
+
+    <!-- VIEW 1: ORGANIZED RIG TILES -->
+    <section id="rigsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4"></section>
+
+    <!-- VIEW 2: NOC WALL MATRIX -->
+    <section id="rigsMatrix" class="hidden grid grid-cols-2 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-2.5"></section>
+
+    <!-- VIEW 3: HIGH-DENSITY DATA TABLE -->
+    <section id="rigsTableWrap" class="hidden bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-emerald-50/90 dark:bg-slate-800/90 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <tr>
+              <th class="p-3"><input type="checkbox" onclick="toggleSelectAll(this)" class="accent-emerald-600" /></th>
+              <th class="p-3">Node</th>
+              <th class="p-3">GPU Support</th>
+              <th class="p-3">Status</th>
+              <th class="p-3">Thermal</th>
+              <th class="p-3">Active Engine</th>
+              <th class="p-3">Hashrate</th>
+              <th class="p-3">Engine Override</th>
+              <th class="p-3">Inspect</th>
+            </tr>
+          </thead>
+          <tbody id="rigsTableBody" class="divide-y divide-emerald-100 dark:divide-slate-800 text-xs"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LIVE AUDIT & FAIL-SAFE EVENT STREAM -->
+    <section class="bg-white dark:bg-slate-900/90 border border-emerald-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-extrabold">Fleet Audit & Fail-Safe Event Log</h3>
+        <span class="text-[11px] text-slate-500">Last 50 cluster events</span>
+      </div>
+      <div id="auditFeed" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto text-xs pr-1"></div>
+    </section>
+  </main>
+
+  <!-- COMMAND PALETTE MODAL (CTRL+K) -->
+  <div id="cmdPalette" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-24 p-4" onclick="if(event.target===this) closeCmdPalette()">
+    <div class="bg-white dark:bg-slate-900 border border-emerald-300 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="p-3 border-b border-emerald-100 dark:border-slate-800 flex items-center gap-2">
+        <span class="text-emerald-500 font-bold">⌘</span>
+        <input id="cmdInput" oninput="filterCommands()" type="text" placeholder="Type a rig ID (PC-01) or command (GPU, CPU, BOTH, AUTO, CSV)..." class="w-full bg-transparent text-sm focus:outline-none" />
+        <button onclick="closeCmdPalette()" class="text-xs text-slate-400">ESC</button>
+      </div>
+      <div id="cmdResults" class="max-h-72 overflow-y-auto p-2 space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- RIG INSPECTOR, HARDWARE SPECS, GPU/CPU OVERRIDE & LOGS MODAL -->
+  <div id="rigModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+    <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl">
+      <div class="px-6 py-4 border-b border-emerald-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="mTitle" class="text-lg font-extrabold">PC-01 Inspector</h3>
+          <p id="mSubtitle" class="text-xs text-slate-500">Hardware Inventory, CPU/GPU Engine Selection & Diagnostic Logs</p>
+        </div>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5">
+        <!-- HARDWARE SPECS -->
+        <div id="mSpecsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-emerald-50/60 dark:bg-slate-800/70 p-4 rounded-xl border border-emerald-200/60 dark:border-slate-700 text-xs"></div>
+
+        <!-- REMOTE ACTIONS -->
+        <div class="bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">Remote Node Operations</span>
+            <label class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-amber-600 dark:text-amber-400">
+              <input id="mMaintLock" type="checkbox" class="accent-amber-500" />
+              <span>🔧 Maintenance Lock (Suppress Alerts)</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="sendSingleCommand('RESTART_MINER')" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">↻ Restart Miner</button>
+            <button onclick="sendSingleCommand('FLUSH_DNS')" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-500 text-white">🌐 Flush DNS</button>
+            <button onclick="sendSingleCommand('REBOOT_PC')" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-amber-600 hover:bg-amber-500 text-white">⚡ Reboot Windows PC</button>
+            <button onclick="deleteRig()" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white ml-auto">🗑 Remove Rig</button>
+          </div>
+        </div>
+
+        <!-- PER-RIG CUSTOM PROFILE & CPU/GPU ENGINE OVERRIDE -->
+        <div class="space-y-3">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Per-Rig Hardware Engine & Custom Override</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold mb-1 text-emerald-600 dark:text-emerald-400">Compute Hardware Engine</label>
+              <select id="mCompute" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-slate-800">
+                <option value="">Follow Global Engine</option>
+                <option value="CPU">🖥 CPU Mining Only</option>
+                <option value="GPU">🎮 GPU Mining Only</option>
+                <option value="BOTH">⚡ CPU + GPU Together</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Override Power Mode</label>
+              <select id="mMode" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                <option value="">Follow Global Policy</option>
+                <option value="AUTO">AUTO (Adaptive + Thermal Guard)</option>
+                <option value="FORCE_100">100% FORCE</option>
+                <option value="STOP">STOP</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Alias / Desk Label</label>
+              <input id="mAlias" type="text" placeholder="e.g. Gaming Rig 01" class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Room / Group Tag</label>
+              <input id="mGroup" type="text" placeholder="e.g. GPU-Lab" class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Custom Pool (Optional)</label>
+              <input id="mPool" type="text" placeholder="Inherit Global" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold mb-1">Custom Wallet (Optional)</label>
+              <input id="mWallet" type="text" placeholder="Inherit Global" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="saveRigOverride()" class="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm">💾 Save Node Settings</button>
+            <button onclick="resetRigOverride()" class="px-4 py-2 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700">Reset to Global</button>
+          </div>
+        </div>
+
+        <!-- LIVE CONSOLE & FAIL-LOG FILTER -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Live Rig Console & Fail Logs</h4>
+            <div class="flex items-center gap-3">
+              <label class="text-xs flex items-center gap-1.5 cursor-pointer">
+                <input id="failOnlyToggle" onchange="renderModalLogs()" type="checkbox" class="accent-rose-600" />
+                <span class="text-rose-600 dark:text-rose-400 font-bold">Fail / Error Logs Only</span>
+              </label>
+              <button onclick="downloadRigLogs()" class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-emerald-200 dark:border-slate-700">⬇ .txt</button>
+            </div>
+          </div>
+          <pre id="mLogs" class="bg-slate-950 text-emerald-400 p-4 rounded-xl text-xs font-mono overflow-x-auto max-h-56 whitespace-pre-wrap border border-slate-800"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let adminPass = sessionStorage.getItem("adminPass") || prompt("Enter POCO OS Admin Password:");
+    sessionStorage.setItem("adminPass", adminPass);
+
+    let state = { rigs: {}, overrides: {}, global: {}, audit: [] };
+    let selectedRigs = new Set();
+    let activeModalRig = null;
+    let viewMode = localStorage.getItem("viewMode") || "tiles";
+    let soundEnabled = localStorage.getItem("soundEnabled") !== "false";
+    let pollMs = 12000;
+    let countdownSec = 12;
+    let trendHistory = [];
+    let trendChart = null;
+    let barChart = null;
+    let xmrUsdPrice = 350;
+    let alertedCriticalSet = new Set();
+
+    function showToast(msg, type = "ok") {
+      const stack = document.getElementById("toastStack");
+      const el = document.createElement("div");
+      const colors = type === "err"
+        ? "bg-rose-600 text-white"
+        : "bg-slate-900 dark:bg-emerald-600 text-white border border-emerald-400/30";
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl transition-all ${colors}`;
+      el.innerText = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function playAlertChime() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem("soundEnabled", soundEnabled);
+      document.getElementById("soundBtn").innerText = soundEnabled ? "🔔 Alerts On" : "🔕 Muted";
+      showToast(soundEnabled ? "Audio alerts enabled" : "Audio alerts muted");
+    }
+    document.getElementById("soundBtn").innerText = soundEnabled ? "🔔 Alerts On" : "🔕 Muted";
+
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      const btn = document.getElementById("themeBtn");
+      if (theme === "light") {
+        html.classList.remove("dark");
+        btn.innerText = "🌙 Dark Obsidian";
+      } else {
+        html.classList.add("dark");
+        btn.innerText = "☀️ Snow & Green";
+      }
+      localStorage.setItem("theme", theme);
+    }
+    applyTheme(localStorage.getItem("theme") || "dark");
+    function toggleTheme() {
+      applyTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
+    }
+
+    function toggleConfigDrawer() {
+      const d = document.getElementById("configDrawer");
+      const btn = document.getElementById("cfgToggleBtn");
+      const hidden = d.classList.toggle("hidden");
+      btn.innerText = hidden ? "Show Settings ▾" : "Hide Settings ▴";
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      localStorage.setItem("viewMode", mode);
+      document.getElementById("rigsGrid").classList.toggle("hidden", mode !== "tiles");
+      document.getElementById("rigsMatrix").classList.toggle("hidden", mode !== "matrix");
+      document.getElementById("rigsTableWrap").classList.toggle("hidden", mode !== "table");
+
+      ["tiles", "matrix", "table"].forEach(m => {
+        const btn = document.getElementById("btn" + m.charAt(0).toUpperCase() + m.slice(1));
+        btn.className = m === mode
+          ? "px-3 py-1 text-xs font-extrabold rounded-lg bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm transition"
+          : "px-3 py-1 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition";
+      });
+    }
+    setViewMode(viewMode);
+
+    async function apiCall(action, body = null) {
+      const res = await fetch(`/.netlify/functions/api?action=${action}`, {
+        method: body ? "POST" : "GET",
+        headers: { "Content-Type": "application/json", "X-Admin-Pass": adminPass },
+        body: body ? JSON.stringify(body) : null,
+      });
+      if (res.status === 401) {
+        sessionStorage.removeItem("adminPass");
+        alert("Invalid Admin Password. Refresh to try again.");
+        throw new Error("Unauthorized");
+      }
+      return res.json();
+    }
+
+    async function fetchPoolAndMarket(wallet, totalHash) {
+      try {
+        const [poolRes, priceRes] = await Promise.all([
+          wallet ? fetch(`https://api.moneroocean.stream/miner/${wallet}/stats`) : Promise.resolve(null),
+          fetch(`https://api.coingecko.com/api/v3/simple/price?ids=monero&vs_currencies=usd`),
+        ]);
+        const priceData = await priceRes.json();
+        if (priceData?.monero?.usd) xmrUsdPrice = priceData.monero.usd;
+
+        if (poolRes) {
+          const poolData = await poolRes.json();
+          const xmrPending = (poolData.amtDue || 0) / 1e12;
+          const pct = Math.min(100, Math.round((xmrPending / 0.003) * 100));
+          document.getElementById("kpiPoolXmr").innerText = `${xmrPending.toFixed(5)}`;
+          document.getElementById("payoutBar").style.width = `${pct}%`;
+          document.getElementById("kpiPayoutPct").innerText = `${pct}% to 0.003 XMR (~$${(xmrPending * xmrUsdPrice).toFixed(2)})`;
+        }
+      } catch (e) {}
+
+      const estDailyXmr = (totalHash / 1000) * 0.000034;
+      const estMonthlyXmr = estDailyXmr * 30;
+      document.getElementById("kpiEstMonthly").innerText = `$${(estMonthlyXmr * xmrUsdPrice).toFixed(2)}`;
+      document.getElementById("kpiEstDaily").innerText = `~$${(estDailyXmr * xmrUsdPrice).toFixed(2)}/day · ${estMonthlyXmr.toFixed(4)} XMR/mo`;
+    }
+
+    async function refreshAll() {
+      const data = await apiCall("status");
+      if (!data.rigs) return;
+      state = data;
+
+      document.getElementById("gMode").value = data.global.power_mode || "AUTO";
+      document.getElementById("gCompute").value = data.global.compute_target || "CPU";
+      document.getElementById("gPool").value = data.global.pool || "";
+      document.getElementById("gWallet").value = data.global.wallet || "";
+      document.getElementById("gTemp").value = data.global.failsafe_temp || 85;
+      document.getElementById("gWatchdog").value = data.global.failsafe_zero_hash_mins || 3;
+      document.getElementById("gQuietEnabled").checked = !!data.global.quiet_enabled;
+      document.getElementById("gQuietStart").value = data.global.quiet_start || "09:00";
+      document.getElementById("gQuietEnd").value = data.global.quiet_end || "16:00";
+      document.getElementById("gBanner").value = data.global.banner_note || "";
+
+      const bannerEl = document.getElementById("pinnedBanner");
+      if (data.global.banner_note) {
+        bannerEl.classList.remove("hidden");
+        document.getElementById("pinnedBannerText").innerText = data.global.banner_note;
+      } else {
+        bannerEl.classList.add("hidden");
+      }
+
+      const groups = new Set();
+      Object.values(data.overrides).forEach(o => { if (o.group) groups.add(o.group); });
+      const gSel = document.getElementById("groupFilter");
+      const prevG = gSel.value;
+      gSel.innerHTML = `<option value="ALL">All Groups / Labs</option>` + Array.from(groups).sort().map(g => `<option value="${g}">${g}</option>`).join("");
+      if (groups.has(prevG)) gSel.value = prevG;
+
+      renderAudit();
+      const totalHash = renderRigs();
+      fetchPoolAndMarket(data.global.wallet, totalHash);
+      if (activeModalRig && state.rigs[activeModalRig]) renderModalLogs();
+    }
+
+    function renderAudit() {
+      const box = document.getElementById("auditFeed");
+      if (!state.audit || state.audit.length === 0) {
+        box.innerHTML = `<div class="text-slate-400">No cluster events recorded yet.</div>`;
+        return;
+      }
+      box.innerHTML = state.audit.map(a => {
+        const t = new Date(a.ts * 1000).toLocaleTimeString();
+        const isAlert = a.level === "ALERT" || /THERMAL|ERROR|REBOOT|CRITICAL|FAIL/i.test(a.msg);
+        return `<div class="p-2.5 rounded-xl border ${isAlert ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400' : 'bg-slate-50 dark:bg-slate-800/60 border-emerald-100/60 dark:border-slate-800'}">
+          <span class="font-mono text-[10px] opacity-70">[${t}]</span> <span class="font-medium">${a.msg}</span>
+        </div>`;
+      }).join("");
+    }
+
+    function renderRigs() {
+      const now = Math.floor(Date.now() / 1000);
+      const q = document.getElementById("searchBox").value.toLowerCase();
+      const filter = document.getElementById("statusFilter").value;
+      const groupFilter = document.getElementById("groupFilter").value;
+
+      const allIds = Object.keys(state.rigs).sort();
+      let online = 0, offline = 0, gpuReadyCount = 0, totalHash = 0, totalActiveThreads = 0, alerts = 0, pingSum = 0, pingCount = 0, validShares = 0;
+      let highRam = 0;
+      const chartLabels = [], chartValues = [], efficiencyList = [];
+
+      const grid = document.getElementById("rigsGrid");
+      const matrix = document.getElementById("rigsMatrix");
+      const tbody = document.getElementById("rigsTableBody");
+      grid.innerHTML = "";
+      matrix.innerHTML = "";
+      tbody.innerHTML = "";
+
+      allIds.forEach(wid => {
+        const r = state.rigs[wid];
+        const ov = state.overrides[wid] || {};
+        const isOnline = (now - r.last_seen) < 65;
+        const isMaint = !!ov.maintenance;
+        const hasGpu = !!r.gpu_supported;
+        const isHot = r.thermal_state === "CRITICAL" || r.thermal_state === "WARNING";
+
+        if (r.ram_gb >= 6) highRam++;
+        if (hasGpu) gpuReadyCount++;
+
+        if (isOnline) {
+          online++;
+          const h = r.hashrate || 0;
+          totalHash += h;
+          validShares += (r.accepted_shares || 0);
+          const activeT = parseInt((r.threads || "1/1").split("/")[0]) || 1;
+          totalActiveThreads += activeT;
+          if (h > 0) efficiencyList.push({ wid, eff: Math.round(h / activeT), model: r.pc_model || "Dell" });
+          if (isHot && !isMaint) {
+            alerts++;
+            if (r.thermal_state === "CRITICAL" && !alertedCriticalSet.has(wid)) {
+              alertedCriticalSet.add(wid);
+              playAlertChime();
+              showToast(`🔥 ${wid} hit ${r.temp_c}°C! Thermal guard active.`, "err");
+            }
+          }
+          if (r.ping_ms) { pingSum += r.ping_ms; pingCount++; }
+          chartLabels.push(wid);
+          chartValues.push(h);
+        } else {
+          offline++;
+        }
+
+        const alias = ov.alias || "";
+        const grp = ov.group || "";
+        const matchText = `${wid} ${alias} ${grp} ${r.pc_model || ""} ${r.gpu_name || ""} ${r.local_ip || ""} ${r.cpu_name || ""}`.toLowerCase();
+        if (q && !matchText.includes(q)) return;
+        if (filter === "ONLINE" && !isOnline) return;
+        if (filter === "GPU_READY" && !hasGpu) return;
+        if (filter === "OFFLINE" && isOnline) return;
+        if (filter === "THERMAL" && !isHot) return;
+        if (filter === "NEGOTIATED" && r.active_mode !== "NEGOTIATED") return;
+        if (filter === "MAINT" && !isMaint) return;
+        if (groupFilter !== "ALL" && grp !== groupFilter) return;
+
+        // GPU Support Badge
+        const gpuBadge = hasGpu
+          ? `<span title="${r.gpu_name || 'Dedicated GPU'}" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border border-indigo-300/50">🎮 GPU Ready</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">CPU Only</span>`;
+
+        let thermalHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">${r.temp_c ? r.temp_c + '°C' : 'Cool'}</span>`;
+        if (!isOnline) thermalHtml = `<span class="text-xs text-slate-400">--</span>`;
+        else if (r.thermal_state === "CRITICAL") thermalHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400 animate-pulse">🔥 ${r.temp_c}°C RISK</span>`;
+        else if (r.thermal_state === "WARNING") thermalHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">⚠️ ${r.temp_c}°C</span>`;
+
+        const checked = selectedRigs.has(wid) ? "checked" : "";
+        const activeEngine = r.active_compute || ov.compute_target || state.global.compute_target || "CPU";
+        const ovCompute = ov.compute_target || "";
+
+        // 1. TILE CARD
+        grid.innerHTML += `
+          <div class="bg-white dark:bg-slate-900/90 border ${r.thermal_state === 'CRITICAL' && isOnline ? 'border-rose-500' : 'border-emerald-200/80 dark:border-slate-800'} rounded-2xl p-4 shadow-sm hover:border-emerald-400 transition flex flex-col justify-between space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <input type="checkbox" ${checked} onchange="toggleRigSelect('${wid}', this.checked)" class="w-4 h-4 accent-emerald-600 rounded" />
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-extrabold text-sm">${wid}</span>
+                    <button onclick="openRigModal('${wid}')" class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold flex items-center justify-center hover:bg-emerald-500 hover:text-white transition">i</button>
+                    ${gpuBadge}
+                    ${grp ? `<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300">${grp}</span>` : ''}
+                    ${isMaint ? `<span title="Maintenance Locked" class="text-xs">🔧</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[190px] mt-0.5">${alias || r.pc_model || 'Dell Workstation'}</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${isOnline ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">
+                ${isOnline ? '● LIVE' : '○ OFF'}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-emerald-50/50 dark:bg-slate-800/60 p-2.5 rounded-xl text-xs border border-emerald-100/60 dark:border-slate-800">
+              <div>
+                <div class="text-[10px] text-slate-400">Hashrate</div>
+                <div class="font-extrabold text-emerald-600 dark:text-emerald-400">${isOnline ? (r.hashrate || 0) + ' H/s' : '0 H/s'}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-slate-400">Engine</div>
+                <div class="font-bold text-indigo-600 dark:text-indigo-300">${activeEngine === 'BOTH' ? 'CPU+GPU' : activeEngine}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-slate-400">Threads / Ping</div>
+                <div class="font-bold">${r.threads || '0/0'} · ${r.ping_ms || '--'}ms</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs">
+              <div>${thermalHtml}</div>
+              <span class="font-mono text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-semibold">${r.active_mode || 'IDLE'}</span>
+            </div>
+
+            <div class="pt-2 border-t border-emerald-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <select onchange="quickRigCompute('${wid}', this.value)" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                <option value="" ${ovCompute===''?'selected':''}>Engine: Global</option>
+                <option value="CPU" ${ovCompute==='CPU'?'selected':''}>Engine: CPU</option>
+                <option value="GPU" ${ovCompute==='GPU'?'selected':''}>Engine: GPU</option>
+                <option value="BOTH" ${ovCompute==='BOTH'?'selected':''}>Engine: CPU+GPU</option>
+              </select>
+              <button onclick="openRigModal('${wid}')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white transition">Inspect & Logs</button>
+            </div>
+          </div>`;
+
+        // 2. NOC MATRIX BLOCK
+        let matrixColor = "bg-slate-200/70 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-500";
+        if (isOnline) {
+          if (r.thermal_state === "CRITICAL") matrixColor = "bg-rose-500/20 border-rose-500 text-rose-600 dark:text-rose-300";
+          else if (r.active_mode === "NEGOTIATED") matrixColor = "bg-amber-500/20 border-amber-400 text-amber-700 dark:text-amber-300";
+          else matrixColor = "bg-emerald-500/20 border-emerald-500 text-emerald-800 dark:text-emerald-300";
+        }
+        matrix.innerHTML += `
+          <div onclick="openRigModal('${wid}')" class="cursor-pointer border rounded-xl p-2.5 text-center transition hover:scale-105 ${matrixColor}">
+            <div class="font-extrabold text-xs">${wid} ${hasGpu ? '🎮' : ''}</div>
+            <div class="text-[10px] font-mono mt-0.5">${isOnline ? (r.hashrate || 0) + ' H/s' : 'OFFLINE'}</div>
+          </div>`;
+
+        // 3. TABLE ROW
+        tbody.innerHTML += `
+          <tr class="hover:bg-emerald-50/40 dark:hover:bg-slate-800/40">
+            <td class="p-3"><input type="checkbox" ${checked} onchange="toggleRigSelect('${wid}', this.checked)" class="accent-emerald-600" /></td>
+            <td class="p-3 font-extrabold">${wid} <button onclick="openRigModal('${wid}')" class="ml-1 px-1.5 rounded bg-emerald-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400">i</button><div class="text-[11px] font-normal text-slate-400">${alias || r.pc_model || ''}</div></td>
+            <td class="p-3">${gpuBadge}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isOnline ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span></td>
+            <td class="p-3">${thermalHtml}</td>
+            <td class="p-3 font-mono">${activeEngine} · ${r.threads}</td>
+            <td class="p-3 font-extrabold text-emerald-600 dark:text-emerald-400">${isOnline ? (r.hashrate || 0) + ' H/s' : '0 H/s'}</td>
+            <td class="p-3">
+              <select onchange="quickRigCompute('${wid}', this.value)" class="px-2 py-1 text-xs rounded-lg border border-emerald-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                <option value="" ${ovCompute===''?'selected':''}>Global</option>
+                <option value="CPU" ${ovCompute==='CPU'?'selected':''}>CPU</option>
+                <option value="GPU" ${ovCompute==='GPU'?'selected':''}>GPU</option>
+                <option value="BOTH" ${ovCompute==='BOTH'?'selected':''}>CPU+GPU</option>
+              </select>
+            </td>
+            <td class="p-3"><button onclick="openRigModal('${wid}')" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-600 text-white">Inspect</button></td>
+          </tr>`;
+      });
+
+      document.getElementById("kpiOnline").innerText = `${online} / ${allIds.length}`;
+      document.getElementById("kpiOfflineSub").innerText = `${offline} Offline · ${gpuReadyCount} GPU Rigs`;
+      document.getElementById("kpiHashrate").innerText = totalHash >= 1000 ? `${(totalHash / 1000).toFixed(2)} KH/s` : `${Math.round(totalHash)} H/s`;
+      document.getElementById("kpiEfficiency").innerText = totalActiveThreads ? `${Math.round(totalHash / totalActiveThreads)} H/s per thread` : "0 H/s per thread";
+      document.getElementById("kpiHealth").innerText = alerts > 0 ? `${alerts} Warning` : "Optimal";
+      document.getElementById("kpiHotSub").innerText = `${alerts} Thermal Alerts`;
+      document.getElementById("kpiPing").innerText = pingCount ? `${Math.round(pingSum / pingCount)} ms` : "-- ms";
+      document.getElementById("kpiSharesSub").innerText = `${validShares} Valid Shares`;
+      document.getElementById("ramSplitText").innerText = `8GB+ Rigs: ${highRam} · GPU Rigs: ${gpuReadyCount}`;
+
+      efficiencyList.sort((a, b) => b.eff - a.eff);
+      document.getElementById("leaderboardList").innerHTML = efficiencyList.slice(0, 4).map((item, idx) => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-emerald-50/60 dark:bg-slate-800/70">
+          <div><span class="font-extrabold text-emerald-600 dark:text-emerald-400">#${idx + 1}</span> <strong>${item.wid}</strong> <span class="text-slate-400 text-[10px]">${item.model}</span></div>
+          <span class="font-mono font-bold">${item.eff} H/t</span>
+        </div>
+      `).join("") || `<div class="text-slate-400">Waiting for active hashrate telemetry...</div>`;
+
+      trendHistory.push({ label: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), val: Math.round(totalHash) });
+      if (trendHistory.length > 20) trendHistory.shift();
+      renderCharts(chartLabels, chartValues);
+      return totalHash;
+    }
+
+    function renderCharts(barLabels, barValues) {
+      const ctxTrend = document.getElementById("trendChart").getContext("2d");
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(ctxTrend, {
+        type: "line",
+        data: {
+          labels: trendHistory.map(x => x.label),
+          datasets: [{
+            data: trendHistory.map(x => x.val),
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.14)",
+            fill: true,
+            tension: 0.35,
+            pointRadius: 2,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, grid: { color: "rgba(148,163,184,0.1)" } }, x: { grid: { display: false } } }
+        }
+      });
+
+      const ctxBar = document.getElementById("barChart").getContext("2d");
+      if (barChart) barChart.destroy();
+      barChart = new Chart(ctxBar, {
+        type: "bar",
+        data: {
+          labels: barLabels,
+          datasets: [{ data: barValues, backgroundColor: "#10b981", borderRadius: 6 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, grid: { color: "rgba(148,163,184,0.1)" } }, x: { grid: { display: false } } }
+        }
+      });
+    }
+
+    async function saveGlobal() {
+      await apiCall("save_global", {
+        power_mode: document.getElementById("gMode").value,
+        compute_target: document.getElementById("gCompute").value,
+        pool: document.getElementById("gPool").value.trim(),
+        wallet: document.getElementById("gWallet").value.trim(),
+        failsafe_temp: Number(document.getElementById("gTemp").value) || 85,
+        failsafe_zero_hash_mins: Number(document.getElementById("gWatchdog").value) || 3,
+        quiet_enabled: document.getElementById("gQuietEnabled").checked,
+        quiet_start: document.getElementById("gQuietStart").value,
+        quiet_end: document.getElementById("gQuietEnd").value,
+        banner_note: document.getElementById("gBanner").value.trim(),
+      });
+      showToast("Global policy & compute engine pushed to fleet!");
+      refreshAll();
+    }
+
+    async function clearBanner() {
+      document.getElementById("gBanner").value = "";
+      await saveGlobal();
+    }
+
+    async function setQuickGlobal(mode) {
+      document.getElementById("gMode").value = mode;
+      await saveGlobal();
+    }
+
+    async function quickRigCompute(wid, computeVal) {
+      const ov = { ...(state.overrides[wid] || {}) };
+      if (!computeVal) delete ov.compute_target; else ov.compute_target = computeVal;
+      await apiCall("save_override", { worker_id: wid, override: ov });
+      showToast(`${wid} engine set to ${computeVal || 'Global'}`);
+      refreshAll();
+    }
+
+    function toggleRigSelect(wid, isChecked) {
+      if (isChecked) selectedRigs.add(wid); else selectedRigs.delete(wid);
+      const bar = document.getElementById("bulkBar");
+      bar.classList.toggle("hidden", selectedRigs.size === 0);
+      document.getElementById("bulkCount").innerText = `${selectedRigs.size} selected`;
+    }
+
+    function toggleSelectAll(master) {
+      Object.keys(state.rigs).forEach(wid => { if (master.checked) selectedRigs.add(wid); else selectedRigs.delete(wid); });
+      renderRigs();
+      document.getElementById("bulkBar").classList.toggle("hidden", selectedRigs.size === 0);
+      document.getElementById("bulkCount").innerText = `${selectedRigs.size} selected`;
+    }
+
+    async function bulkAction(patch) {
+      for (const wid of selectedRigs) {
+        const ov = { ...(state.overrides[wid] || {}), ...patch };
+        await apiCall("save_override", { worker_id: wid, override: ov });
+      }
+      showToast(`Updated ${selectedRigs.size} selected rigs`);
+      selectedRigs.clear();
+      document.getElementById("bulkBar").classList.add("hidden");
+      refreshAll();
+    }
+
+    function openRigModal(wid) {
+      activeModalRig = wid;
+      const r = state.rigs[wid];
+      const ov = state.overrides[wid] || {};
+      document.getElementById("mTitle").innerText = `${wid} ${ov.alias ? '— ' + ov.alias : ''}`;
+      document.getElementById("mSpecsGrid").innerHTML = `
+        <div><span class="text-slate-400">Dell Model:</span><br><strong>${r.pc_model || 'Dell Workstation'}</strong></div>
+        <div><span class="text-slate-400">Service Tag:</span><br><strong class="font-mono">${r.serial_tag || 'N/A'}</strong></div>
+        <div><span class="text-slate-400">Processor:</span><br><strong>${r.cpu_name || 'Intel CPU'}</strong></div>
+        <div><span class="text-slate-400">Graphics / GPU:</span><br><strong class="${r.gpu_supported ? 'text-indigo-500' : ''}">${r.gpu_name || 'Integrated Graphics (CPU Only)'}</strong></div>
+        <div><span class="text-slate-400">Memory & Threads:</span><br><strong>${r.ram_gb} GB · ${r.total_threads} Threads</strong></div>
+        <div><span class="text-slate-400">Local / Public IP:</span><br><strong class="font-mono">${r.local_ip || 'N/A'} / ${r.public_ip || 'N/A'}</strong></div>
+      `;
+      document.getElementById("mCompute").value = ov.compute_target || "";
+      document.getElementById("mMode").value = ov.power_mode || "";
+      document.getElementById("mAlias").value = ov.alias || "";
+      document.getElementById("mGroup").value = ov.group || "";
+      document.getElementById("mPool").value = ov.pool || "";
+      document.getElementById("mWallet").value = ov.wallet || "";
+      document.getElementById("mMaintLock").checked = !!ov.maintenance;
+      renderModalLogs();
+      document.getElementById("rigModal").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      activeModalRig = null;
+      document.getElementById("rigModal").classList.add("hidden");
+    }
+
+    function renderModalLogs() {
+      if (!activeModalRig) return;
+      const r = state.rigs[activeModalRig];
+      const failOnly = document.getElementById("failOnlyToggle").checked;
+      let lines = r.logs || ["No console output recorded yet."];
+      if (failOnly) {
+        lines = lines.filter(l => /error|fail|reject|timeout|thermal|critical|warn|unreachable|no cuda|no opencl/i.test(l));
+        if (lines.length === 0) lines = ["✅ Zero errors or fail logs detected on this rig."];
+      }
+      document.getElementById("mLogs").innerText = lines.join("\n");
+    }
+
+    function downloadRigLogs() {
+      if (!activeModalRig) return;
+      const blob = new Blob([(state.rigs[activeModalRig].logs || []).join("\n")], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${activeModalRig}_logs.txt`;
+      a.click();
+    }
+
+    async function saveRigOverride() {
+      const ov = {};
+      if (document.getElementById("mCompute").value) ov.compute_target = document.getElementById("mCompute").value;
+      if (document.getElementById("mMode").value) ov.power_mode = document.getElementById("mMode").value;
+      if (document.getElementById("mAlias").value.trim()) ov.alias = document.getElementById("mAlias").value.trim();
+      if (document.getElementById("mGroup").value.trim()) ov.group = document.getElementById("mGroup").value.trim();
+      if (document.getElementById("mPool").value.trim()) ov.pool = document.getElementById("mPool").value.trim();
+      if (document.getElementById("mWallet").value.trim()) ov.wallet = document.getElementById("mWallet").value.trim();
+      if (document.getElementById("mMaintLock").checked) ov.maintenance = true;
+      await apiCall("save_override", { worker_id: activeModalRig, override: ov });
+      showToast(`Saved hardware & power settings for ${activeModalRig}`);
+      closeModal();
+      refreshAll();
+    }
+
+    async function resetRigOverride() {
+      await apiCall("save_override", { worker_id: activeModalRig, override: {} });
+      showToast(`Reset ${activeModalRig} to Global policy`);
+      closeModal();
+      refreshAll();
+    }
+
+    async function sendSingleCommand(cmd) {
+      if (!confirm(`Execute [${cmd}] on ${activeModalRig}?`)) return;
+      await apiCall("send_command", { worker_ids: [activeModalRig], command: cmd });
+      showToast(`Command ${cmd} queued for ${activeModalRig}`);
+    }
+
+    async function deleteRig() {
+      if (!confirm(`Remove ${activeModalRig} from the fleet registry?`)) return;
+      await apiCall("delete_rig", { worker_id: activeModalRig });
+      showToast(`Removed ${activeModalRig}`, "err");
+      closeModal();
+      refreshAll();
+    }
+
+    function exportCsv() {
+      const headers = ["WorkerID,Alias,Group,DellModel,ServiceTag,CPU,GPU_Name,GPU_Supported,RAM_GB,ComputeEngine,Mode,Threads,Hashrate_Hs,Temp_C,Ping_ms,LocalIP"];
+      const rows = Object.keys(state.rigs).sort().map(wid => {
+        const r = state.rigs[wid];
+        const ov = state.overrides[wid] || {};
+        return [wid, ov.alias || "", ov.group || "", r.pc_model || "", r.serial_tag || "", `"${r.cpu_name || ""}"`, `"${r.gpu_name || ""}"`, r.gpu_supported ? "YES" : "NO", r.ram_gb || 0, ov.compute_target || state.global.compute_target || "CPU", r.active_mode || "", r.threads || "", r.hashrate || 0, r.temp_c || "", r.ping_ms || "", r.local_ip || ""].join(",");
+      });
+      const blob = new Blob([[...headers, ...rows].join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `poco_fleet_inventory_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify({ global: state.global, overrides: state.overrides }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `poco_fleet_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const parsed = JSON.parse(e.target.result);
+        await apiCall("restore_backup", parsed);
+        showToast("Restored fleet configuration from backup!");
+        refreshAll();
+      };
+      reader.readAsText(file);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openCmdPalette();
+      } else if (e.key === "Escape") {
+        closeCmdPalette();
+        closeModal();
+      }
+    });
+
+    function openCmdPalette() {
+      document.getElementById("cmdPalette").classList.remove("hidden");
+      const inp = document.getElementById("cmdInput");
+      inp.value = "";
+      inp.focus();
+      filterCommands();
+    }
+
+    function closeCmdPalette() {
+      document.getElementById("cmdPalette").classList.add("hidden");
+    }
+
+    function filterCommands() {
+      const q = document.getElementById("cmdInput").value.toLowerCase();
+      const commands = [
+        { label: "▶ Set Entire Fleet to AUTO", fn: () => { setQuickGlobal("AUTO"); closeCmdPalette(); } },
+        { label: "🔥 Force Entire Fleet to 100%", fn: () => { setQuickGlobal("FORCE_100"); closeCmdPalette(); } },
+        { label: "🖥 Global Engine: CPU Only", fn: () => { document.getElementById("gCompute").value = "CPU"; saveGlobal(); closeCmdPalette(); } },
+        { label: "🎮 Global Engine: GPU Only", fn: () => { document.getElementById("gCompute").value = "GPU"; saveGlobal(); closeCmdPalette(); } },
+        { label: "⚡ Global Engine: CPU + GPU Together", fn: () => { document.getElementById("gCompute").value = "BOTH"; saveGlobal(); closeCmdPalette(); } },
+        { label: "🌗 Toggle Dark / Snow & Green Theme", fn: () => { toggleTheme(); closeCmdPalette(); } },
+        { label: "📊 Download CSV Fleet Inventory", fn: () => { exportCsv(); closeCmdPalette(); } },
+      ];
+      Object.keys(state.rigs).sort().forEach(wid => {
+        commands.push({ label: `🖥 Inspect ${wid} (${state.rigs[wid].pc_model || 'Dell'})`, fn: () => { closeCmdPalette(); openRigModal(wid); } });
+      });
+
+      const filtered = commands.filter(c => c.label.toLowerCase().includes(q));
+      const box = document.getElementById("cmdResults");
+      box.innerHTML = "";
+      filtered.slice(0, 12).forEach(c => {
+        const btn = document.createElement("button");
+        btn.className = "w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-slate-800 font-semibold";
+        btn.innerText = c.label;
+        btn.onclick = c.fn;
+        box.appendChild(btn);
+      });
+    }
+
+    function changePollRate() {
+      pollMs = Number(document.getElementById("pollIntervalSel").value);
+      countdownSec = Math.round(pollMs / 1000);
+    }
+
+    setInterval(() => {
+      if (pollMs === 0) {
+        document.getElementById("syncTimerText").innerText = "PAUSED";
+        return;
+      }
+      countdownSec--;
+      if (countdownSec <= 0) {
+        countdownSec = Math.round(pollMs / 1000);
+        refreshAll();
+      }
+      document.getElementById("syncTimerText").innerText = `${countdownSec}s`;
+    }, 1000);
+
+    refreshAll();
+  </script>
+</body>
+</html>
